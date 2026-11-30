@@ -54,10 +54,12 @@ class SignalGenerator:
     def __init__(
         self,
         ema_method: EMAMethod = EMAMethod.METHOD_C,
-        regime_filter: RegimeFilterType = RegimeFilterType.NONE
+        regime_filter: RegimeFilterType = RegimeFilterType.NONE,
+        follow_active_trend: bool = False
     ):
         self.ema_method = ema_method
         self.regime_filter = regime_filter
+        self.follow_active_trend = follow_active_trend
         self.last_processed_timestamp: Optional[int] = None
         self.prev_adx: Optional[float] = None
         self.signal_history: List[TradingSignal] = []
@@ -438,6 +440,36 @@ class SignalGenerator:
 
         if adx_res is not None:
             self.prev_adx = adx_res.adx
+
+        # Active trend-following entry when flat (no position open)
+        if self.follow_active_trend and current_position == PositionSide.NONE:
+            is_long = (st_res.trend == 1)
+            ema_ok = self.check_ema_bullish(close, ema_res) if is_long else self.check_ema_bearish(close, ema_res)
+            regime_ok, regime_reason = self.check_regime_filter(
+                is_long=is_long, close=close, st_res=st_res, adx_res=adx_res,
+                atr_res=atr_res, chop_res=chop_res, htf_res=htf_res,
+                st_separation_min_atr=st_separation_min_atr
+            )
+            if ema_ok and regime_ok:
+                sig = TradingSignal(
+                    timestamp=candle_timestamp,
+                    signal_type=SignalType.BUY_LONG if is_long else SignalType.SELL_SHORT,
+                    price=close,
+                    supertrend_val=st_res.supertrend,
+                    supertrend_direction=st_dir,
+                    ema_val=ema_res.ema,
+                    ema_slope=ema_res.slope,
+                    ema_confirmed=True,
+                    ema_method_used=self.ema_method,
+                    position_at_signal=current_position,
+                    action="OPEN_LONG" if is_long else "OPEN_SHORT",
+                    reason=f"Active {'uptrend' if is_long else 'downtrend'} (SuperTrend {st_dir} + EMA {self.ema_method.value} confirmed)",
+                    regime_passed=regime_ok,
+                    adx_val=adx_val,
+                    atr_pct_val=atr_pct_val
+                )
+                self.signal_history.append(sig)
+                return sig
 
         # No reversal on this candle
         return TradingSignal(

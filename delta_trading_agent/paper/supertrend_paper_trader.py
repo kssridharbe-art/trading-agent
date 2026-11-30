@@ -118,8 +118,8 @@ class SuperTrendPaperTrader:
         self._ema_initialized: bool = False
         self._warmup_bars: int = max(self.config.supertrend_length * 3, 60)  # need enough for ST warm-up
 
-        # Signal generator (EMA Method A per user selection)
-        self.signal_gen = SignalGenerator(ema_method=EMAMethod.METHOD_A)
+        # Signal generator (EMA Method A per user selection + follow active trend when flat)
+        self.signal_gen = SignalGenerator(ema_method=EMAMethod.METHOD_A, follow_active_trend=True)
 
         # Thread lock
         self._lock = threading.RLock()

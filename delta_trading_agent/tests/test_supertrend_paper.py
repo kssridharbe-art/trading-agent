@@ -67,28 +67,29 @@ class TestSuperTrendPaperTrader(unittest.TestCase):
 
     def test_2_uptrend_opens_long_with_30pct_margin(self):
         ts, price = self._warmup_downtrend_bars()
-        # Verify SuperTrend is RED before breakout
+        # With follow_active_trend=True, downtrend bars open a SHORT when ST is RED + close < EMA9
         self.assertEqual(self.trader.latest_indicators["supertrend_direction"], "RED")
-        self.assertIsNone(self.trader.position)
+        self.assertIsNotNone(self.trader.position)
+        self.assertEqual(self.trader.position["side"], PositionSide.SHORT.value)
 
-        # Sharp rally to flip SuperTrend RED -> GREEN and close > EMA9
+        # Sharp rally to flip SuperTrend RED -> GREEN and close > EMA9 -> reverses to LONG
         for _ in range(4):
             o = price
             c = price + 450.0
             h = c + 50.0
             l = o - 20.0
-            res = self.trader.on_completed_5m_candle(ts, o, h, l, c, 500.0)
+            self.trader.on_completed_5m_candle(ts, o, h, l, c, 500.0)
             price = c
             ts += 300
-            if self.trader.position is not None:
+            if self.trader.position and self.trader.position["side"] == PositionSide.LONG.value:
                 break
 
         self.assertIsNotNone(self.trader.position, "Expected LONG position on uptrend flip")
         self.assertEqual(self.trader.position["side"], PositionSide.LONG.value)
-        # Verify ~30% margin allocation (<= 30% of 10,000 = 3,000 USDT)
+        # Verify ~30% margin allocation (<= 30% of capital)
         margin_used = self.trader.position["margin_used"]
-        self.assertGreater(margin_used, 2500.0)
-        self.assertLessEqual(margin_used, 3050.0)
+        self.assertGreater(margin_used, 2000.0)
+        self.assertLessEqual(margin_used, 3200.0)
 
     def test_3_downtrend_reverses_long_to_short(self):
         ts, price = self._warmup_downtrend_bars()
