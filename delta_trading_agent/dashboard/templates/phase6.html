@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phase 6 – 4H Donchian 20 Live-Market Paper Validation</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        .p6-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; padding: 20px; max-width: 1500px; margin: 0 auto; }
+        .p6-full { grid-column: 1 / -1; }
+        .table-wrap { overflow-x: auto; max-height: 360px; overflow-y: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; font-family: 'JetBrains Mono', monospace; }
+        th, td { padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,0.08); text-align: left; }
+        th { color: #94a3b8; font-weight: 600; background: rgba(15,23,42,0.8); position: sticky; top: 0; }
+        .pos { color: #10b981; }
+        .neg { color: #ef4444; }
+        .warn { color: #f59e0b; }
+        .progress-bar-bg { width: 100%; height: 10px; background: rgba(255,255,255,0.1); border-radius: 6px; overflow: hidden; margin-top: 6px; }
+        .progress-bar-fill { height: 100%; background: linear-gradient(90deg, #3b82f6, #10b981); transition: width 0.3s ease; }
+    </style>
+</head>
+<body>
+    <header class="app-header">
+        <div class="logo-area">
+            <div class="status-indicator live"></div>
+            <h1>DELTA QUANT AGENT <span>PHASE 6 – 4H DONCHIAN 20 PAPER VALIDATION</span></h1>
+        </div>
+        <div class="header-controls">
+            <div class="circuit-status" id="p6BreakerBadge">BREAKER: NORMAL</div>
+            <div class="mode-badge" id="p6SafetyBadge">PAPER ONLY (live_trading_authorized = False)</div>
+            <button class="btn btn-primary" id="p6ExportBtn" onclick="exportReports()">EXPORT REPORTS</button>
+        </div>
+    </header>
+
+    <div class="p6-grid">
+        <!-- 1. INCUBATION PROGRESS & EVALUATION -->
+        <div class="card">
+            <div class="card-title">INCUBATION PROGRESS (MIN 90 DAYS &amp; 30 TRADES)</div>
+            <div class="metric-row">
+                <div class="metric">
+                    <span class="label">Status</span>
+                    <span class="badge" id="p6Status">INCUBATING</span>
+                </div>
+                <div class="metric">
+                    <span class="label">Days Elapsed</span>
+                    <span class="value" id="p6Days">0.0 / 90</span>
+                    <div class="progress-bar-bg"><div class="progress-bar-fill" id="p6DaysBar" style="width:0%"></div></div>
+                </div>
+                <div class="metric">
+                    <span class="label">Completed Trades</span>
+                    <span class="value" id="p6TradesCount">0 / 30</span>
+                    <div class="progress-bar-bg"><div class="progress-bar-fill" id="p6TradesBar" style="width:0%"></div></div>
+                </div>
+            </div>
+            <div class="signal-alert-box" id="p6EvalSummary" style="margin-top:12px;">
+                Loading validation progress...
+            </div>
+        </div>
+
+        <!-- 2. VIRTUAL ACCOUNT & RISK LIMITS -->
+        <div class="card">
+            <div class="card-title">ACCOUNT EQUITY &amp; RISK BREAKERS (10% MARGIN | 5X | 0.5% RISK)</div>
+            <div class="metric-row">
+                <div class="metric">
+                    <span class="label">Current Capital</span>
+                    <span class="value" id="p6Capital">10,000.00 USDT</span>
+                </div>
+                <div class="metric">
+                    <span class="label">Total Equity</span>
+                    <span class="value highlight" id="p6Equity">10,000.00 USDT</span>
+                </div>
+                <div class="metric">
+                    <span class="label">Unrealized P&amp;L</span>
+                    <span class="value" id="p6Unrealized">0.00 USDT</span>
+                </div>
+            </div>
+            <div class="metric-row sub-row">
+                <div class="metric">
+                    <span class="label">Drawdown (15% Max)</span>
+                    <span class="value" id="p6Drawdown">0.00%</span>
+                </div>
+                <div class="metric">
+                    <span class="label">Daily Loss Limit</span>
+                    <span class="value" id="p6DailyLimit">2.00%</span>
+                </div>
+                <div class="metric">
+                    <span class="label">Fees / Slippage / Funding</span>
+                    <span class="value" id="p6Costs">$0.00</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. LIVE DELTA 4H FEED & DONCHIAN INDICATORS -->
+        <div class="card">
+            <div class="card-title">DELTA LIVE MARKET &amp; 4H DONCHIAN (20) INDICATORS</div>
+            <div class="metric-row">
+                <div class="metric">
+                    <span class="label">BTCUSDT Mark / Bid / Ask</span>
+                    <span class="value" id="p6Price">--</span>
+                    <span class="sub-val" id="p6BidAsk">-- / --</span>
+                </div>
+                <div class="metric">
+                    <span class="label">Donchian Upper / Lower</span>
+                    <span class="value" id="p6Donchian">-- / --</span>
+                    <span class="sub-val" id="p6ATR">ATR(14): --</span>
+                </div>
+                <div class="metric">
+                    <span class="label">Volume Ratio (&gt;= 1.0)</span>
+                    <span class="value" id="p6VolRatio">--</span>
+                    <span class="sub-val" id="p6WS">WS: --</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. OPEN VIRTUAL POSITION -->
+        <div class="card">
+            <div class="card-title">ACTIVE VIRTUAL POSITION</div>
+            <div id="p6PositionBox">No active position (Flat).</div>
+        </div>
+
+        <!-- 5. PERFORMANCE VS PHASE 5 BENCHMARK -->
+        <div class="card p6-full">
+            <div class="card-title">PERFORMANCE VS PHASE 5 HISTORICAL EXPECTATIONS</div>
+            <div class="metric-row" id="p6BenchmarkRow">
+                Loading benchmark metrics...
+            </div>
+        </div>
+
+        <!-- 6. SIMULATED ORDERS AUDIT -->
+        <div class="card p6-full">
+            <div class="card-title">RECENT SIMULATED ORDERS &amp; EXECUTION DISCREPANCIES</div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Order ID</th><th>Action</th><th>Side</th><th>Status</th><th>Req/Fill</th>
+                            <th>Signal Px</th><th>Bid / Ask</th><th>Fill Px</th><th>Discrepancy</th><th>Fee + Slip</th><th>Delay</th><th>Reason</th>
+                        </tr>
+                    </thead>
+                    <tbody id="p6OrdersBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 7. COMPLETED PAPER TRADES LEDGER -->
+        <div class="card p6-full">
+            <div class="card-title">PHASE 6 TRADE-BY-TRADE AUDIT LEDGER</div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Trade ID</th><th>Side</th><th>Contracts</th><th>Entry Px</th><th>Exit Px</th>
+                            <th>Gross P&amp;L</th><th>Fees</th><th>Funding</th><th>Slippage</th><th>Net P&amp;L</th><th>Risk $</th><th>Exit Reason</th>
+                        </tr>
+                    </thead>
+                    <tbody id="p6TradesBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function refreshPhase6() {
+            try {
+                const [stateRes, evalRes] = await Promise.all([
+                    fetch('/api/phase6/state'),
+                    fetch('/api/phase6/evaluation')
+                ]);
+                const state = await stateRes.json();
+                const evalData = await evalRes.json();
+
+                const prog = state.validation_progress;
+                document.getElementById('p6Status').textContent = prog.status;
+                document.getElementById('p6Days').textContent = `${prog.days_elapsed} / ${prog.target_days}`;
+                document.getElementById('p6TradesCount').textContent = `${prog.completed_trades} / ${prog.target_trades}`;
+                document.getElementById('p6DaysBar').style.width = `${Math.min(100, (prog.days_elapsed / prog.target_days) * 100)}%`;
+                document.getElementById('p6TradesBar').style.width = `${Math.min(100, (prog.completed_trades / prog.target_trades) * 100)}%`;
+                document.getElementById('p6EvalSummary').textContent = `${evalData.decision}: ${evalData.summary}`;
+
+                const acc = state.account;
+                document.getElementById('p6Capital').textContent = `${acc.current_capital.toFixed(2)} USDT`;
+                document.getElementById('p6Equity').textContent = `${acc.total_equity.toFixed(2)} USDT`;
+                const upnl = acc.unrealized_pnl;
+                const upnlEl = document.getElementById('p6Unrealized');
+                upnlEl.textContent = `${upnl >= 0 ? '+' : ''}${upnl.toFixed(2)} USDT`;
+                upnlEl.className = `value ${upnl >= 0 ? 'pos' : 'neg'}`;
+                document.getElementById('p6Drawdown').textContent = `${acc.drawdown_pct.toFixed(2)}%`;
+
+                const m = evalData.metrics;
+                document.getElementById('p6Costs').textContent = `$${(m.total_fees + m.total_funding + m.total_slippage).toFixed(2)}`;
+
+                const breakerEl = document.getElementById('p6BreakerBadge');
+                breakerEl.textContent = acc.circuit_breaker_active ? `BREAKER TRIPPED: ${acc.circuit_breaker_reason}` : 'BREAKER: NORMAL';
+
+                const mkt = state.market;
+                document.getElementById('p6Price').textContent = `${mkt.live_price.toFixed(2)} USDT`;
+                document.getElementById('p6BidAsk').textContent = `Bid: ${mkt.best_bid.toFixed(2)} | Ask: ${mkt.best_ask.toFixed(2)}`;
+                const ind = mkt.indicators || {};
+                document.getElementById('p6Donchian').textContent = `${ind.donchian_upper ?? '--'} / ${ind.donchian_lower ?? '--'}`;
+                document.getElementById('p6ATR').textContent = `ATR(14): ${ind.atr ?? '--'}`;
+                document.getElementById('p6VolRatio').textContent = `${ind.volume_ratio ?? '--'} (${ind.volume_confirmed ? 'OK' : 'LOW'})`;
+                document.getElementById('p6WS').textContent = `WS: ${mkt.ws_connected ? 'CONNECTED' : 'REST FALLBACK'} (Reconn: ${mkt.ws_reconnects})`;
+
+                const pos = state.position;
+                const posBox = document.getElementById('p6PositionBox');
+                if (pos && pos.side !== 'NONE') {
+                    posBox.innerHTML = `<strong>${pos.side}</strong> ${pos.contracts} cts (${pos.btc_size} BTC) @ <strong>${pos.entry_price}</strong> | Trail SL: <strong>${pos.trailing_stop_price}</strong> | Liq: <span class="neg">${pos.liquidation_price}</span> | Margin: $${pos.margin_used} | Risk: $${pos.risk_dollars} (${pos.risk_pct}%)`;
+                } else {
+                    posBox.textContent = 'No active virtual position (Flat).';
+                }
+
+                const bm = m.benchmark_comparison;
+                document.getElementById('p6BenchmarkRow').innerHTML = `
+                    <div class="metric"><span class="label">Win Rate (vs ${bm.phase5_win_rate_pct}%)</span><span class="value">${m.win_rate_pct}%</span></div>
+                    <div class="metric"><span class="label">Profit Factor (vs ${bm.phase5_profit_factor})</span><span class="value">${m.profit_factor}</span></div>
+                    <div class="metric"><span class="label">Expectancy (vs $${bm.phase5_expectancy})</span><span class="value">${m.expectancy_per_trade} USDT</span></div>
+                    <div class="metric"><span class="label">Long / Short Trades</span><span class="value">${m.long_trades} / ${m.short_trades}</span></div>
+                    <div class="metric"><span class="label">Net P&amp;L</span><span class="value ${m.net_pnl >= 0 ? 'pos' : 'neg'}">${m.net_pnl} USDT</span></div>
+                    <div class="metric"><span class="label">Signals Gen / Acc / Rej / Miss</span><span class="value">${m.signals_generated} / ${m.signals_accepted} / ${m.signals_rejected} / ${m.missed_entries}</span></div>
+                `;
+
+                const ordBody = document.getElementById('p6OrdersBody');
+                ordBody.innerHTML = (state.recent_orders || []).map(o => `
+                    <tr>
+                        <td>${o.order_id}</td><td>${o.action}</td><td>${o.side}</td><td>${o.status}</td>
+                        <td>${o.requested_contracts}/${o.filled_contracts}</td><td>${o.signal_price}</td>
+                        <td>${o.best_bid} / ${o.best_ask}</td><td>${o.fill_price}</td>
+                        <td>${o.discrepancy_usdt}</td><td>${(o.fee_usdt + o.slippage_cost_usdt).toFixed(4)}</td>
+                        <td>${o.execution_delay_ms} ms</td><td>${o.reason}</td>
+                    </tr>
+                `).join('');
+
+                const trdBody = document.getElementById('p6TradesBody');
+                trdBody.innerHTML = (state.recent_trades || []).map(t => `
+                    <tr>
+                        <td>${t.trade_id}</td><td>${t.side}</td><td>${t.contracts}</td><td>${t.entry_price}</td><td>${t.exit_price}</td>
+                        <td class="${t.gross_pnl >= 0 ? 'pos' : 'neg'}">${t.gross_pnl.toFixed(2)}</td>
+                        <td>${(t.entry_fee + t.exit_fee).toFixed(4)}</td><td>${t.funding_fee.toFixed(4)}</td><td>${t.slippage_cost.toFixed(4)}</td>
+                        <td class="${t.net_pnl >= 0 ? 'pos' : 'neg'}">${t.net_pnl.toFixed(2)}</td>
+                        <td>$${t.risk_dollars.toFixed(2)} (${t.risk_pct.toFixed(2)}%)</td><td>${t.exit_reason}</td>
+                    </tr>
+                `).join('');
+            } catch (e) {
+                console.error('Phase 6 refresh error:', e);
+            }
+        }
+
+        async function exportReports() {
+            const res = await fetch('/api/phase6/export', { method: 'POST' });
+            const data = await res.json();
+            alert('Phase 6 Reports exported to: ' + JSON.stringify(data.files));
+        }
+
+        refreshPhase6();
+        setInterval(refreshPhase6, 5000);
+    </script>
+</body>
+</html>

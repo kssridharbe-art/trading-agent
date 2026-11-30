@@ -28,6 +28,10 @@ class SizingResult:
     effective_leverage: float
     liquidation_price: float
     reason: str
+    risk_dollars: float = 0.0    # Actual dollar risk (contracts * contract_value * sl_distance)
+    risk_pct: float = 0.0        # Actual risk as % of equity
+    margin_pct: float = 0.0      # Margin required as % of equity
+    notional_pct: float = 0.0    # Notional exposure as % of equity
 
 
 class RiskManager:
@@ -148,14 +152,20 @@ class RiskManager:
         current_capital: float,
         price: float,
         side: PositionSide,
-        timestamp: Optional[int] = None
+        timestamp: Optional[int] = None,
+        stop_loss_price: Optional[float] = None,
+        stop_loss_distance: Optional[float] = None
     ) -> SizingResult:
         """
-        Calculates allowed contract quantity based on 70% margin allocation.
-        Formula:
-          Allocated Margin = current_capital * margin_allocation_pct (0.70)
-          Max Notional = Allocated Margin * leverage
-          Contracts = floor(Max Notional / (price * contract_value))
+        Calculates allowed contract quantity based on:
+        1. Margin allocation cap (margin_allocation_pct, e.g. 10% or 70%).
+        2. Leverage cap (e.g. 5x or 10x).
+        3. Actual risk per trade cap (max_risk_per_trade_pct, e.g. 0.5% of equity) if stop loss provided.
+        Distinguishes:
+        - Margin Allocation (USDT and % of Equity)
+        - Leverage
+        - Notional Exposure (USDT and % of Equity)
+        - Actual Risk Per Trade (USDT and % of Equity)
         """
         self.reset_day_if_needed(current_capital, timestamp)
 
@@ -184,9 +194,9 @@ class RiskManager:
                 reason="Invalid capital or price"
             )
 
-        # 70% margin allocation
+        # 1. Margin allocation & Leverage cap
         allocated_margin = current_capital * self.config.margin_allocation_pct
-        max_notional = allocated_margin * self.config.leverage
+        max_notional_margin = allocated_margin * self.config.leverage
 
         # Contract value in USDT at current price
         cost_per_contract_notional = price * self.contract_value
@@ -202,8 +212,29 @@ class RiskManager:
                 reason="Invalid contract cost"
             )
 
-        contracts = int(max_notional // cost_per_contract_notional)
+        contracts_margin = int(max_notional_margin // cost_per_contract_notional)
+
+        # 2. Risk per trade cap (if stop loss is specified)
+        sl_dist = 0.0
+        if stop_loss_distance is not None and stop_loss_distance > 0:
+            sl_dist = float(stop_loss_distance)
+        elif stop_loss_price is not None and stop_loss_price > 0:
+            sl_dist = abs(price - float(stop_loss_price))
+
+        max_risk_pct = getattr(self.config, "max_risk_per_trade_pct", None)
+        if sl_dist > 0 and max_risk_pct is not None and max_risk_pct > 0:
+            max_dollar_risk = current_capital * max_risk_pct
+            dollar_risk_per_contract = sl_dist * self.contract_value
+            if dollar_risk_per_contract > 0:
+                contracts_risk = int(max_dollar_risk // dollar_risk_per_contract)
+                contracts = min(contracts_margin, contracts_risk)
+            else:
+                contracts = contracts_margin
+        else:
+            contracts = contracts_margin
+
         if contracts < 1:
+            limiter = "risk per trade (0.5% cap)" if (sl_dist > 0 and contracts_margin >= 1) else "margin allocation"
             return SizingResult(
                 allowed=False,
                 contracts=0,
@@ -212,13 +243,18 @@ class RiskManager:
                 notional_value=0.0,
                 effective_leverage=0.0,
                 liquidation_price=0.0,
-                reason=f"Insufficient capital ({current_capital:.2f} USDT) for minimum 1 contract at price {price:.2f}"
+                reason=f"Insufficient capital ({current_capital:.2f} USDT) for minimum 1 contract under {limiter} limit at price {price:.2f}"
             )
 
         notional_value = contracts * cost_per_contract_notional
         margin_required = notional_value / self.config.leverage
         btc_size = round(contracts * self.contract_value, 6)
         effective_leverage = notional_value / current_capital
+
+        risk_dollars = round(contracts * self.contract_value * sl_dist, 4) if sl_dist > 0 else 0.0
+        risk_pct = round(risk_dollars / current_capital * 100.0, 4) if current_capital > 0 else 0.0
+        margin_pct = round(margin_required / current_capital * 100.0, 4) if current_capital > 0 else 0.0
+        notional_pct = round(notional_value / current_capital * 100.0, 4) if current_capital > 0 else 0.0
 
         # Liquidation price estimation
         liq_price = self.calculate_liquidation_price(
@@ -237,7 +273,11 @@ class RiskManager:
             notional_value=round(notional_value, 4),
             effective_leverage=round(effective_leverage, 2),
             liquidation_price=round(liq_price, 2),
-            reason="Size validated against 70% margin allocation and risk rules"
+            reason="Size validated against margin allocation, leverage, and risk limits",
+            risk_dollars=risk_dollars,
+            risk_pct=risk_pct,
+            margin_pct=margin_pct,
+            notional_pct=notional_pct
         )
 
     def get_maintenance_margin_rate(self, notional: float = 0.0) -> float:

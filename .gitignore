@@ -7,6 +7,7 @@ __pycache__/
 .env
 *.env
 !.env.example
+*.pem
 
 # Databases
 *.db
@@ -16,6 +17,10 @@ __pycache__/
 # Caches & Test artifacts
 .pytest_cache/
 *.log
+logs/
+
+# Large historical market data CSVs (exceed GitHub 100MB limit)
+data/
 
 # Virtual environments
 venv/

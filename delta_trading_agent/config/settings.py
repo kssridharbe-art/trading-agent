@@ -83,12 +83,13 @@ class TradingConfig:
     
     # Capital & Risk Management
     initial_capital: float = 10000.0          # USD / USDT
-    margin_allocation_pct: float = 0.70       # 70% max margin allocation per position
+    margin_allocation_pct: float = 0.70       # 70% max margin allocation per position (Phase 2 default)
     unallocated_cash_pct: float = 0.30        # 30% unallocated capital
     leverage: float = 10.0                    # Default 10x leverage (configurable 1x - 100x)
     max_daily_loss_pct: float = 0.05          # 5% max daily loss limit
     max_consecutive_losses: int = 3           # Circuit breaker after N consecutive losses
     max_total_drawdown_pct: float = 0.20      # 20% max total equity drawdown protection
+    max_risk_per_trade_pct: float = 0.005     # Phase 5: 0.5% max risk per trade
     include_unrealized_in_daily_loss: bool = True # Hardened: include floating loss in risk monitoring
     close_on_circuit_breaker: bool = True     # Immediately close open positions when daily loss or drawdown breaker trips
     liquidation_fee_rate: float = 0.005       # 0.5% Delta Exchange liquidation fee penalty buffer

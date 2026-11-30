@@ -51,6 +51,9 @@ class TradeRecord:
     liquidation_price: float = 0.0
     liquidation_distance_pct: float = 0.0
     notional_exposure: float = 0.0
+    strategy_id: str = ""
+    risk_dollars: float = 0.0
+    risk_pct: float = 0.0
 
 
 @dataclass
