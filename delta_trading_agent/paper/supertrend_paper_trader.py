@@ -55,7 +55,7 @@ def create_st_paper_config(
         supertrend_length=10,
         supertrend_factor=3.0,
         ema_period=9,
-        ema_method=EMAMethod.METHOD_A,   # Master Prompt Section 6: user selected A
+        ema_method=EMAMethod.METHOD_C,   # Default testing configuration: Method C (Close + Slope)
         initial_capital=10000.0,
         margin_allocation_pct=0.30,       # User requested: 30% of capital per trade
         unallocated_cash_pct=0.70,
@@ -118,8 +118,8 @@ class SuperTrendPaperTrader:
         self._ema_initialized: bool = False
         self._warmup_bars: int = max(self.config.supertrend_length * 3, 60)  # need enough for ST warm-up
 
-        # Signal generator (EMA Method A per user selection + follow active trend when flat)
-        self.signal_gen = SignalGenerator(ema_method=EMAMethod.METHOD_A, follow_active_trend=True)
+        # Signal generator (configured EMA method, default Method C + follow active trend when flat)
+        self.signal_gen = SignalGenerator(ema_method=self.config.ema_method, follow_active_trend=True)
 
         # Thread lock
         self._lock = threading.RLock()

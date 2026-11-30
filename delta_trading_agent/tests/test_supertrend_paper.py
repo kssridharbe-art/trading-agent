@@ -63,7 +63,7 @@ class TestSuperTrendPaperTrader(unittest.TestCase):
         self.assertEqual(self.config.mode, TradingMode.PAPER)
         self.assertAlmostEqual(self.config.margin_allocation_pct, 0.30, places=4)
         self.assertAlmostEqual(self.config.unallocated_cash_pct, 0.70, places=4)
-        self.assertEqual(self.config.ema_method, EMAMethod.METHOD_A)
+        self.assertEqual(self.config.ema_method, EMAMethod.METHOD_C)
 
     def test_2_uptrend_opens_long_with_30pct_margin(self):
         ts, price = self._warmup_downtrend_bars()
