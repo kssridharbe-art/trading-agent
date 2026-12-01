@@ -232,6 +232,20 @@
       </tbody>
     </table>
   </div>
+
+  <!-- Market News & Sentiment (Display Only) -->
+  <div class="section-title" style="display:flex;justify-content:space-between;align-items:center;">
+    <span>Market News &amp; Sentiment (Display Only · Does Not Affect Trades)</span>
+    <button class="btn btn-secondary" style="padding:4px 10px;font-size:12px;" onclick="fetchNews(true)">↻ Refresh News</button>
+  </div>
+  <div class="card">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+      <span class="pill pill-hold" id="news-sentiment-badge">NEUTRAL</span>
+      <span style="font-size:12px;color:var(--dim);" id="news-model-tag">Loading…</span>
+    </div>
+    <div id="news-summary" style="margin-bottom:12px;line-height:1.45;">Loading BTC headlines…</div>
+    <div id="news-headlines" style="display:flex;flex-direction:column;gap:6px;font-size:12px;"></div>
+  </div>
 </div>
 
 <script>
@@ -407,9 +421,33 @@ async function applyConfig() {
 fetchState();
 fetchTrades();
 fetchSignals();
+fetchNews(false);
 setInterval(fetchState, 5000);
 setInterval(fetchTrades, 15000);
 setInterval(fetchSignals, 15000);
+setInterval(() => fetchNews(false), 300000);
+
+async function fetchNews(force=false) {
+  try {
+    const r = await fetch('/api/st/news' + (force ? '?refresh=1' : ''));
+    const d = await r.json();
+    const b = $('news-sentiment-badge');
+    const s = d.sentiment || 'NEUTRAL';
+    b.textContent = s;
+    b.className = 'pill ' + (s === 'BULLISH' ? 'pill-long' : s === 'BEARISH' ? 'pill-short' : 'pill-hold');
+    $('news-model-tag').textContent = d.ollama_used ? `Ollama (${d.ollama_model})` : 'NewsAPI + Alpha Vantage';
+    $('news-summary').textContent = d.summary || 'No summary available.';
+    const list = $('news-headlines');
+    const items = d.headlines || [];
+    if (!items.length) {
+      list.innerHTML = '<div style="color:var(--dim);">No headlines returned.</div>';
+      return;
+    }
+    list.innerHTML = items.map(h =>
+      `<div>• <a href="${h.url||'#'}" target="_blank" style="color:var(--blue);text-decoration:none;">${h.title}</a> <span style="color:var(--dim);">(${h.source}${h.sentiment ? ' · ' + h.sentiment : ''})</span></div>`
+    ).join('');
+  } catch(e) {}
+}
 </script>
 </body>
 </html>

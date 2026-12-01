@@ -318,6 +318,9 @@ def create_st_app(
     """
     from ..paper.supertrend_paper_trader import SuperTrendPaperTrader, create_st_paper_config
     from ..config.settings import EMAMethod
+    from .news_sentiment import NewsSentimentService
+
+    news_service = NewsSentimentService(cache_ttl_sec=900)
 
     template_dir = os.path.join(os.path.dirname(__file__), "templates")
     static_dir = os.path.join(os.path.dirname(__file__), "static")
@@ -347,6 +350,12 @@ def create_st_app(
     @app.route("/api/st/signals")
     def st_signals():
         return jsonify(_db.get_st_signals(limit=100))
+
+    @app.route("/api/st/news")
+    def st_news():
+        """Display-only BTC news & sentiment (NewsAPI + Alpha Vantage + Ollama)."""
+        force = request.args.get("refresh") == "1"
+        return jsonify(news_service.get_news_and_sentiment(force_refresh=force))
 
     @app.route("/api/st/logs")
     def st_logs():
