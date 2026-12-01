@@ -168,7 +168,7 @@ class DeltaWebSocketFeed:
                         "mark_price": price,
                         "best_bid": float(best_bid) if best_bid is not None else price,
                         "best_ask": float(best_ask) if best_ask is not None else price,
-                        "funding_rate": float(funding_rate) if funding_rate is not None else None,
+                        "funding_rate": (float(funding_rate) / 100.0) if funding_rate is not None else None,
                         "timestamp": ts
                     }
                     self.latest_ticker = ticker_info

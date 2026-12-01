@@ -413,7 +413,7 @@ class SuperTrendPaperTrader:
                     "mark_price": mark_p,
                     "best_bid": bid,
                     "best_ask": ask,
-                    "funding_rate": float(fr) if fr is not None else self.config.est_funding_fee_8h,
+                    "funding_rate": (float(fr) / 100.0) if fr is not None else self.config.est_funding_fee_8h,
                     "timestamp": int(time.time())
                 }
                 self.on_ticker_update(info)
